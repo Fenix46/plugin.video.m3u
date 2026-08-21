@@ -76,9 +76,16 @@ class PlaybackHandler:
                                    json_headers)
 
                 if drm_key:
-                    li.setProperty('inputstream.adaptive.license_type',
-                                   license_type or 'org.w3.clearkey')
-                    li.setProperty('inputstream.adaptive.license_key', drm_key)
+                    lic = (license_type or 'org.w3.clearkey').lower()
+                    if 'clearkey' in lic:
+                        # ClearKey: ISU v21 uses drm_legacy, not license_type.
+                        li.setProperty('inputstream.adaptive.drm_legacy',
+                                       'org.w3.clearkey')
+                        li.setProperty('inputstream.adaptive.license_key', drm_key)
+                    else:
+                        # Widevine / PlayReady: license_type + license_key.
+                        li.setProperty('inputstream.adaptive.license_type', lic)
+                        li.setProperty('inputstream.adaptive.license_key', drm_key)
 
         return li
 
