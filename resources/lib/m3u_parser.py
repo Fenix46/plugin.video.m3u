@@ -15,8 +15,9 @@ def _normalise_headers(val):
 
     Lists use either 'Key=Value' (single header) or a JSON object. Kodi's
     inputstream.adaptive expects a JSON object string, so convert the
-    'Key=Value' form. Multiple headers are rare; if present they are
-    ';'-separated and each is 'Key=Value'.
+    'Key=Value' form. Multiple headers are ';'-separated, but values may
+    themselves contain ';' (e.g. User-Agent), so we only split on ';' if
+    the segment after it looks like another 'Key=' pattern.
     """
     val = val.strip()
     if not val:
@@ -24,18 +25,38 @@ def _normalise_headers(val):
     if val.startswith('{'):
         # Already JSON.
         return val
-    # 'Key=Value' form (possibly multiple ';'-separated).
+    import json
     headers = {}
+    # Split on ';' but re-join segments that don't contain '=' (they are
+    # continuations of the previous value).
+    segments = []
+    current = ''
     for part in val.split(';'):
         part = part.strip()
         if not part:
             continue
-        k, _, v = part.partition('=')
+        if '=' in part and not current:
+            # New header starts.
+            if current:
+                segments.append(current)
+            current = part
+        elif '=' in part:
+            # Another header.
+            segments.append(current)
+            current = part
+        else:
+            # Continuation of the previous value (no '=').
+            current = f'{current};{part}' if current else part
+    if current:
+        segments.append(current)
+
+    for seg in segments:
+        k, _, v = seg.partition('=')
         if k:
             headers[k.strip()] = v.strip()
+
     if not headers:
         return val
-    import json
     return json.dumps(headers)
 
 
