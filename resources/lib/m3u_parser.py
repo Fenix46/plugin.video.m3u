@@ -58,6 +58,24 @@ def _normalise_manifest(value):
     return None
 
 
+def _normalise_license_type(value):
+    """Normalise a license type to the full inputstream.adaptive token.
+
+    Lists often use short forms like 'clearkey' or 'widevine'; ISU expects
+    the full URN such as 'org.w3.clearkey'.
+    """
+    if not value:
+        return None
+    v = value.lower().strip()
+    mapping = {
+        'clearkey': 'org.w3.clearkey',
+        'widevine': 'com.widevine.alpha',
+        'widevine-cenc': 'com.widevine.alpha',
+        'playready': 'com.microsoft.playready',
+    }
+    return mapping.get(v, value)
+
+
 class M3UParser:
     def __init__(self, timeout=30, user_agent=None):
         self.timeout = timeout
@@ -199,7 +217,7 @@ class M3UParser:
             if key == 'inputstream.adaptive.license_key':
                 target['drm_key'] = val
             elif key == 'inputstream.adaptive.license_type':
-                target['license_type'] = val
+                target['license_type'] = _normalise_license_type(val)
             elif key == 'inputstream.adaptive.manifest_type':
                 target['manifest_type_override'] = val
             elif key == 'inputstream.adaptive.file_type':
